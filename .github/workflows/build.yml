@@ -1,0 +1,71 @@
+name: Build OrangeFox Volla
+on:
+  workflow_dispatch:
+  push:
+    branches: [volla-12.1]
+jobs:
+  build:
+    if: github.event.repository.owner.id == github.event.sender.id
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: device/advan/ADVAN_X1
+      - name: Cleanup
+        uses: rokibhasansagar/slimhub_actions@main
+      - name: Set Swap Space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 50
+      - name: Install OpenJDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-fox12-${{ github.sha }}
+          restore-keys: ccache-fox12-
+      - name: Setup
+        run: |
+          sudo apt-get update
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -yq --no-install-recommends bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32z1-dev libc6-dev libcap-dev libexpat1-dev libgl1-mesa-dev libglu1-mesa-dev liblz4-tool libncurses-dev libssl-dev libxml2-dev libxml2-utils lzop patch patchelf pkg-config pngcrush python-is-python3 python3 python3-dev rsync schedtool squashfs-tools tree unzip wget xsltproc zip zlib1g-dev
+          mkdir -p ~/bin
+          curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod +x ~/bin/repo
+          sudo ln -sf ~/bin/repo /usr/bin/repo
+          git config --global user.name "sysretq0"
+          git config --global user.email "324514544+sysretq0@users.noreply.github.com"
+          ccache -M 10G
+      - name: Sync OrangeFox 12.1
+        run: |
+          git clone https://gitlab.com/OrangeFox/sync.git
+          cd sync && ./orangefox_sync.sh --branch 12.1 --path $GITHUB_WORKSPACE/fox
+          mkdir -p $GITHUB_WORKSPACE/fox/device/advan && cp -r $GITHUB_WORKSPACE/device/advan/ADVAN_X1 $GITHUB_WORKSPACE/fox/device/advan/
+      - name: Build
+        run: |
+          cd fox
+          sed -i 's|// if (!opHandle.getUpgradedBlob()) return opHandle;|if (!opHandle.getUpgradedBlob()) return opHandle;|' system/vold/KeyStorage.cpp
+          grep -n '^ *if (!opHandle.getUpgradedBlob' system/vold/KeyStorage.cpp
+          export USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache CCACHE_DIR=$HOME/.ccache
+          export ALLOW_MISSING_DEPENDENCIES=true FOX_BUILD_DEVICE=ADVAN_X1
+          set +e; source build/envsetup.sh; set -e
+          lunch twrp_ADVAN_X1-eng
+          mka adbd vendorbootimage
+          ccache -s
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrangeFox-volla
+          path: fox/out/target/product/ADVAN_X1/vendor_boot.img
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: fox/out/target/product/ADVAN_X1/vendor_boot.img
+          name: OrangeFox-Volla-ADVAN_X1-${{ github.run_id }}
+          tag_name: ${{ github.run_id }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -22,7 +22,6 @@
 FDEVICE="ADVAN_X1"
 
 # Clone to fix build on minimal manifest
-git clone https://android.googlesource.com/platform/external/gflags/ -b android-12.1.0_r4 external/gflags
 
 export FOX_USE_SPECIFIC_MAGISK_ZIP=~/Magisk/Magisk-v28.1.zip
 export FOX_VIRTUAL_AB_DEVICE=1
@@ -39,7 +38,6 @@ export FOX_USE_XZ_UTILS=1
 export FOX_USE_ZSTD_BINARY=1
 export FOX_USE_NANO_EDITOR=1
 export FOX_DELETE_AROMAFM=1
-export OF_DEFAULT_KEYMASTER_VERSION=4.1
 
 # screen settings
 export OF_SCREEN_H=2460
@@ -93,3 +91,4 @@ export CCACHE_DIR=".ccache"
 if [ ! -d ${CCACHE_DIR} ]; then
 	mkdir $CCACHE_DIR
 fi
+true
